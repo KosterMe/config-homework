@@ -2,26 +2,54 @@ package confjson.translator;
 
 import confjson.parser.ConfigLangBaseVisitor;
 import confjson.parser.ConfigLangParser.ConfigContext;
+import confjson.parser.ConfigLangParser.ConstantContext;
+import confjson.parser.ConfigLangParser.ConstantValueContext;
+import confjson.parser.ConfigLangParser.DefinitionContext;
 import confjson.parser.ConfigLangParser.DictionaryContext;
 import confjson.parser.ConfigLangParser.DictionaryValueContext;
 import confjson.parser.ConfigLangParser.EntryContext;
+import confjson.parser.ConfigLangParser.NameContext;
 import confjson.parser.ConfigLangParser.NumberValueContext;
 import confjson.parser.ConfigLangParser.StringValueContext;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.antlr.v4.runtime.Token;
 
 /**
  * Обход дерева разбора и вычисление значений.
  *
  * <p>Числа становятся {@link java.math.BigInteger}, строки — {@link String},
  * словари — неизменяемыми {@link Map} с сохранением порядка ключей.
+ * Константы вычисляются на этапе трансляции в порядке объявления: значение
+ * константы может ссылаться только на объявленные выше константы.
  */
 final class Evaluator extends ConfigLangBaseVisitor<Object> {
 
+    private final Map<String, Object> constants = new HashMap<>();
+    private final Map<String, Token> declarations = new HashMap<>();
+
     @Override
     public Object visitConfig(ConfigContext ctx) {
+        for (DefinitionContext definition : ctx.definition()) {
+            visit(definition);
+        }
         return visit(ctx.value());
+    }
+
+    @Override
+    public Object visitDefinition(DefinitionContext ctx) {
+        Token name = ctx.name().getStart();
+        Token previous = declarations.get(name.getText());
+        if (previous != null) {
+            throw error(name, "constant '" + name.getText() + "' is already defined at line "
+                    + previous.getLine());
+        }
+        Object value = visit(ctx.value());
+        declarations.put(name.getText(), name);
+        constants.put(name.getText(), value);
+        return value;
     }
 
     @Override
@@ -40,11 +68,30 @@ final class Evaluator extends ConfigLangBaseVisitor<Object> {
     }
 
     @Override
+    public Object visitConstantValue(ConstantValueContext ctx) {
+        return visit(ctx.constant());
+    }
+
+    @Override
     public Object visitDictionary(DictionaryContext ctx) {
         Map<String, Object> result = new LinkedHashMap<>();
         for (EntryContext entry : ctx.entry()) {
             result.put(entry.name().getText(), visit(entry.value()));
         }
         return Collections.unmodifiableMap(result);
+    }
+
+    @Override
+    public Object visitConstant(ConstantContext ctx) {
+        NameContext name = ctx.name();
+        Object value = constants.get(name.getText());
+        if (value == null) {
+            throw error(name.getStart(), "undefined constant '" + name.getText() + "'");
+        }
+        return value;
+    }
+
+    private static TranslationException error(Token token, String reason) {
+        return new TranslationException(token.getLine(), token.getCharPositionInLine() + 1, reason);
     }
 }

@@ -6,16 +6,22 @@
  */
 grammar ConfigLang;
 
-/** Входной текст: значение, которое переводится в JSON. */
+/** Входной текст: объявления констант, затем значение, которое переводится в JSON. */
 config
-    : value EOF
+    : definition* value EOF
     ;
 
-/** Значение: число, строка или словарь. */
+/** Объявление константы на этапе трансляции: def имя = значение; */
+definition
+    : DEF name ASSIGN value SEMICOLON
+    ;
+
+/** Значение: число, строка, словарь или вычисление константы. */
 value
     : NUMBER        # numberValue
     | STRING        # stringValue
     | dictionary    # dictionaryValue
+    | constant      # constantValue
     ;
 
 /** Словарь: [ имя => значение, ... ], запятая после последней пары необязательна. */
@@ -28,15 +34,27 @@ entry
     : name ARROW value
     ;
 
-/** Имя (ключ словаря). */
-name
-    : NAME
+/** Вычисление константы на этапе трансляции: ^(имя) */
+constant
+    : CARET LPAREN name RPAREN
     ;
 
-ARROW    : '=>';
-COMMA    : ',';
-LBRACKET : '[';
-RBRACKET : ']';
+/** Имя (ключ словаря или константа). Слово def тоже подходит под шаблон имени. */
+name
+    : NAME
+    | DEF
+    ;
+
+DEF       : 'def';
+ARROW     : '=>';
+ASSIGN    : '=';
+SEMICOLON : ';';
+COMMA     : ',';
+LBRACKET  : '[';
+RBRACKET  : ']';
+CARET     : '^';
+LPAREN    : '(';
+RPAREN    : ')';
 
 /** Число в восьмеричной записи: 0o17, 0O755. */
 NUMBER : '0' [oO] [0-7]+;

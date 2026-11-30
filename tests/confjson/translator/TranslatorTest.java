@@ -21,6 +21,8 @@ public final class TranslatorTest {
         names();
         nesting();
         whitespace();
+        constants();
+        constantErrors();
         syntaxErrors();
     }
 
@@ -73,6 +75,41 @@ public final class TranslatorTest {
         Check.equal("whitespace: byte order mark", "1", json("\uFEFF0o1"));
     }
 
+    private static void constants() {
+        Check.equal("const: number", "{\n  \"port\": 8080\n}",
+                json("def port = 0o17620;\n[ port => ^(port) ]"));
+        Check.equal("const: string", "\"localhost\"",
+                json("def host = @\"localhost\";\n^(host)"));
+        Check.equal("const: dictionary", "{\n  \"db\": {\n    \"size\": 8\n  }\n}",
+                json("def db = [ size => 0o10 ];\n[ db => ^(db) ]"));
+        Check.equal("const: used twice", "{\n  \"a\": 1,\n  \"b\": 1\n}",
+                json("def one = 0o1; [ a => ^(one), b => ^(one) ]"));
+        Check.equal("const: uses previous constant",
+                "{\n  \"inner\": {\n    \"limit\": 64\n  }\n}",
+                json("def max = 0o100;\ndef inner = [ limit => ^(max) ];\n[ inner => ^(inner) ]"));
+        Check.equal("const: deep nesting", "{\n  \"a\": {\n    \"b\": {\n      \"c\": 7\n"
+                + "    }\n  }\n}", json("def x = 0o7;\n[ a => [ b => [ c => ^(x) ] ] ]"));
+        Check.equal("const: spaces inside", "7", json("def x = 0o7; ^ ( x )"));
+        Check.equal("const: not in output", "{}", json("def unused = 0o1;\n[]"));
+        Check.equal("const: def as name", "{\n  \"def\": 1\n}",
+                json("def def = 0o1;\n[ def => ^(def) ]"));
+        Check.equal("const: case sensitive", "{\n  \"a\": 1,\n  \"b\": 2\n}",
+                json("def x = 0o1; def X = 0o2; [ a => ^(x), b => ^(X) ]"));
+    }
+
+    private static void constantErrors() {
+        Check.equal("const error: undefined", "line 1:3: undefined constant 'x'", error("^(x)"));
+        Check.equal("const error: undefined in dictionary",
+                "line 2:17: undefined constant 'port'", error("[\n  a => [ b => ^(port) ]\n]"));
+        Check.equal("const error: self reference", "line 1:11: undefined constant 'a'",
+                error("def a = ^(a);\n[]"));
+        Check.equal("const error: forward reference", "line 1:11: undefined constant 'b'",
+                error("def a = ^(b);\ndef b = 0o1;\n[]"));
+        Check.equal("const error: redefinition",
+                "line 2:5: constant 'a' is already defined at line 1",
+                error("def a = 0o1;\ndef a = 0o2;\n[]"));
+    }
+
     private static void syntaxErrors() {
         Check.contains("error: empty input", error(""), "line 1:1: ");
         Check.contains("error: missing value", error("[ a => ]"), "line 1:8: ");
@@ -82,6 +119,14 @@ public final class TranslatorTest {
         Check.contains("error: two values", error("0o1 0o2"), "line 1:5: ");
         Check.contains("error: double comma", error("[ a => 0o1,, ]"), "line 1:12: ");
         Check.contains("error: name as value", error("[ a => b ]"), "line 1:8: ");
+        Check.contains("error: missing semicolon", error("def a = 0o1\n[]"), "line 2:1: ");
+        Check.contains("error: missing assign", error("def a 0o1;\n[]"), "line 1:7: ");
+        Check.contains("error: arrow in def", error("def a => 0o1;\n[]"), "line 1:7: ");
+        Check.contains("error: def after value", error("[]\ndef a = 0o1;"), "line 2:1: ");
+        Check.contains("error: only definitions", error("def a = 0o1;"), "line 1:13: ");
+        Check.contains("error: no parentheses", error("^x"), "line 1:2: ");
+        Check.contains("error: empty parentheses", error("^()"), "line 1:3: ");
+        Check.contains("error: assign in dictionary", error("[ a = 0o1 ]"), "line 1:5: ");
     }
 
     private static String json(String text) {
