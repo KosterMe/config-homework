@@ -1,0 +1,33 @@
+# Build output
+out/
+bin/
+build/
+target/
+*.class
+*.jar
+*.war
+*.log
+
+# Downloaded ANTLR tool and runtime
+lib/
+
+# ANTLR generated files
+gen/
+*.interp
+*.tokens
+
+# IDE and editor settings
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.antlr/
+*.swp
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

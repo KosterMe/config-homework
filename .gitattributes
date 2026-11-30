@@ -1,0 +1,7 @@
+* text=auto
+*.java text eol=lf
+*.g4 text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.conf text eol=lf
+*.json text eol=lf
