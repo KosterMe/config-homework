@@ -24,6 +24,9 @@ public final class TranslatorTest {
         constants();
         constantErrors();
         syntaxErrors();
+        definitionErrors();
+        lexicalErrors();
+        duplicateKeys();
     }
 
     private static void numbers() {
@@ -111,22 +114,93 @@ public final class TranslatorTest {
     }
 
     private static void syntaxErrors() {
-        Check.contains("error: empty input", error(""), "line 1:1: ");
-        Check.contains("error: missing value", error("[ a => ]"), "line 1:8: ");
-        Check.contains("error: missing arrow", error("[ a 0o1 ]"), "line 1:5: ");
-        Check.contains("error: missing comma", error("[ a => 0o1\n b => 0o2 ]"), "line 2:2: ");
-        Check.contains("error: unclosed dictionary", error("[ a => 0o1"), "line 1:11: ");
-        Check.contains("error: two values", error("0o1 0o2"), "line 1:5: ");
-        Check.contains("error: double comma", error("[ a => 0o1,, ]"), "line 1:12: ");
-        Check.contains("error: name as value", error("[ a => b ]"), "line 1:8: ");
-        Check.contains("error: missing semicolon", error("def a = 0o1\n[]"), "line 2:1: ");
-        Check.contains("error: missing assign", error("def a 0o1;\n[]"), "line 1:7: ");
-        Check.contains("error: arrow in def", error("def a => 0o1;\n[]"), "line 1:7: ");
-        Check.contains("error: def after value", error("[]\ndef a = 0o1;"), "line 2:1: ");
-        Check.contains("error: only definitions", error("def a = 0o1;"), "line 1:13: ");
-        Check.contains("error: no parentheses", error("^x"), "line 1:2: ");
-        Check.contains("error: empty parentheses", error("^()"), "line 1:3: ");
-        Check.contains("error: assign in dictionary", error("[ a = 0o1 ]"), "line 1:5: ");
+        Check.equal("error: empty input",
+                "line 1:1: unexpected end of input, expected 'def', number, string, '[' or '^'",
+                error(""));
+        Check.equal("error: missing value",
+                "line 1:8: unexpected ']', expected number, string, '[' or '^'",
+                error("[ a => ]"));
+        Check.equal("error: name as value",
+                "line 1:8: unexpected 'b', expected number, string, '[' or '^'",
+                error("[ a => b ]"));
+        Check.equal("error: missing arrow", "line 1:5: missing '=>' before '0o1'",
+                error("[ a 0o1 ]"));
+        Check.equal("error: assign in dictionary", "line 1:5: unexpected '=', expected '=>'",
+                error("[ a = 0o1 ]"));
+        Check.equal("error: missing comma", "line 2:2: unexpected 'b', expected ',' or ']'",
+                error("[ a => 0o1\n b => 0o2 ]"));
+        Check.equal("error: unclosed dictionary",
+                "line 1:11: unexpected end of input, expected ',' or ']'", error("[ a => 0o1"));
+        Check.equal("error: double comma", "line 1:12: unexpected ',', expected name or ']'",
+                error("[ a => 0o1,, ]"));
+        Check.equal("error: only comma", "line 1:3: unexpected ',', expected name or ']'",
+                error("[ , ]"));
+        Check.equal("error: value without name",
+                "line 1:13: unexpected '0o2', expected name or ']'", error("[ a => 0o1, 0o2 ]"));
+        Check.equal("error: two values", "line 1:5: unexpected '0o2', expected end of input",
+                error("0o1 0o2"));
+        Check.equal("error: extra bracket", "line 1:3: unexpected ']', expected end of input",
+                error("[]]"));
+    }
+
+    private static void definitionErrors() {
+        Check.equal("error: missing semicolon", "line 2:1: missing ';' before '['",
+                error("def a = 0o1\n[]"));
+        Check.equal("error: missing assign", "line 1:7: missing '=' before '0o1'",
+                error("def a 0o1;\n[]"));
+        Check.equal("error: arrow in def", "line 1:7: unexpected '=>', expected '='",
+                error("def a => 0o1;\n[]"));
+        Check.equal("error: def after value", "line 2:1: unexpected 'def', expected end of input",
+                error("[]\ndef a = 0o1;"));
+        Check.equal("error: only definitions", "line 1:13: unexpected end of input, "
+                + "expected 'def', number, string, '[' or '^'", error("def a = 0o1;"));
+        Check.equal("error: def without name", "line 1:5: missing name before '='",
+                error("def = 0o1;\n[]"));
+        Check.equal("error: no parentheses", "line 1:2: missing '(' before 'x'", error("^x"));
+        Check.equal("error: empty parentheses", "line 1:3: missing name before ')'", error("^()"));
+        Check.equal("error: unclosed parentheses",
+                "line 1:4: missing ')' before end of input", error("^(x"));
+    }
+
+    private static void lexicalErrors() {
+        String octal = "use 0o or 0O followed by octal digits 0-7";
+        Check.equal("lexer: decimal number", "line 1:8: invalid number '123': " + octal,
+                error("[ a => 123 ]"));
+        Check.equal("lexer: digit 8", "line 1:1: invalid number '0o18': " + octal, error("0o18"));
+        Check.equal("lexer: hex number", "line 1:1: invalid number '0x1F': " + octal,
+                error("0x1F"));
+        Check.equal("lexer: prefix only", "line 1:1: invalid number '0o': " + octal, error("0o"));
+        Check.equal("lexer: letters after number", "line 1:1: invalid number '0o17a': " + octal,
+                error("0o17a"));
+        String name = "use Latin letters and digits, starting with a letter";
+        Check.equal("lexer: underscore", "line 1:3: invalid name 'my_key': " + name,
+                error("[ my_key => 0o1 ]"));
+        Check.equal("lexer: cyrillic name", "line 1:3: invalid name 'имя': " + name,
+                error("[ имя => 0o1 ]"));
+        Check.equal("lexer: unterminated string",
+                "line 2:8: unterminated string: closing '\"' expected before end of line",
+                error("[\n  a => @\"text\n]"));
+        Check.equal("lexer: unexpected character", "line 1:3: unexpected character '#'",
+                error("[ # comment ]"));
+        Check.equal("lexer: plain quotes", "line 1:1: unexpected character '\"'",
+                error("\"text\""));
+        Check.equal("lexer: at without quote", "line 1:1: unexpected character '@'",
+                error("@text"));
+        Check.equal("lexer: control character", "line 1:2: unexpected character U+0007",
+                error("[\u0007]"));
+        Check.equal("lexer: error order", "line 1:5: missing '=>' before '0o1'",
+                error("[ a 0o1, b => 0o9 ]"));
+    }
+
+    private static void duplicateKeys() {
+        Check.equal("dict error: duplicate key",
+                "line 3:3: duplicate key 'a', first defined at line 1",
+                error("[ a => 0o1,\n  b => 0o2,\n  a => 0o3 ]"));
+        Check.equal("dict error: duplicate in nested",
+                "line 1:29: duplicate key 'x', first defined at line 1",
+                error("[ a => [ x => 0o1, y => [], x => 0o2 ] ]"));
+        Check.equal("dict: same key in different dictionaries",
+                "{\n  \"a\": {\n    \"a\": 1\n  }\n}", json("[ a => [ a => 0o1 ] ]"));
     }
 
     private static String json(String text) {

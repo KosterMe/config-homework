@@ -1,6 +1,5 @@
 package confjson.translator;
 
-import confjson.parser.ConfigLangLexer;
 import confjson.parser.ConfigLangParser;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
@@ -29,10 +28,11 @@ public final class Translator {
      */
     public static Object translate(String text) {
         ErrorListener listener = new ErrorListener();
-        ConfigLangLexer lexer = new ConfigLangLexer(CharStreams.fromString(stripBom(text)));
+        StrictLexer lexer = new StrictLexer(CharStreams.fromString(stripBom(text)));
         lexer.removeErrorListeners();
         lexer.addErrorListener(listener);
         ConfigLangParser parser = new ConfigLangParser(new CommonTokenStream(lexer));
+        parser.setErrorHandler(new MessageStrategy());
         parser.removeErrorListeners();
         parser.addErrorListener(listener);
         return new Evaluator().visit(parser.config());

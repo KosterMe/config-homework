@@ -23,6 +23,7 @@ public final class Main {
     static final int EXIT_ERROR = 1;
     static final int EXIT_USAGE = 2;
 
+    private static final long STACK_SIZE = 512L * 1024 * 1024;
     private static final String PREFIX = "confjson: ";
     private static final String USAGE = "usage: confjson < input.conf > output.json";
     private static final Set<String> HELP_OPTIONS = Set.of("-h", "--help");
@@ -34,15 +35,24 @@ public final class Main {
      * Запускает трансляцию стандартного ввода и завершает процесс с кодом
      * результата.
      *
+     * <p>Разбор и запись JSON рекурсивны, поэтому выполняются в отдельном
+     * потоке с большим стеком: так обрабатываются словари из сотен тысяч
+     * пар и вложенность в десятки тысяч уровней.
+     *
      * @param args {@code -h} или {@code --help} для вывода справки
+     * @throws InterruptedException если ожидание потока прервано
      */
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         PrintStream out = utf8(FileDescriptor.out);
         PrintStream err = utf8(FileDescriptor.err);
-        int code = run(args, System.in, out, err);
+        int[] code = {EXIT_ERROR};
+        Thread worker = new Thread(null, () -> code[0] = run(args, System.in, out, err),
+                "confjson", STACK_SIZE);
+        worker.start();
+        worker.join();
         out.flush();
         err.flush();
-        System.exit(code);
+        System.exit(code[0]);
     }
 
     /**
@@ -74,6 +84,8 @@ public final class Main {
             err.println(PREFIX + "cannot read standard input: " + e.getMessage());
         } catch (TranslationException e) {
             err.println(PREFIX + e.getMessage());
+        } catch (StackOverflowError e) {
+            err.println(PREFIX + "input is nested too deeply");
         }
         return EXIT_ERROR;
     }

@@ -7,6 +7,7 @@ import confjson.parser.ConfigLangParser.ConstantValueContext;
 import confjson.parser.ConfigLangParser.DefinitionContext;
 import confjson.parser.ConfigLangParser.DictionaryContext;
 import confjson.parser.ConfigLangParser.DictionaryValueContext;
+import confjson.parser.ConfigLangParser.EntriesContext;
 import confjson.parser.ConfigLangParser.EntryContext;
 import confjson.parser.ConfigLangParser.NameContext;
 import confjson.parser.ConfigLangParser.NumberValueContext;
@@ -23,7 +24,8 @@ import org.antlr.v4.runtime.Token;
  * <p>Числа становятся {@link java.math.BigInteger}, строки — {@link String},
  * словари — неизменяемыми {@link Map} с сохранением порядка ключей.
  * Константы вычисляются на этапе трансляции в порядке объявления: значение
- * константы может ссылаться только на объявленные выше константы.
+ * константы может ссылаться только на объявленные выше константы. Ключи
+ * одного словаря не должны повторяться.
  */
 final class Evaluator extends ConfigLangBaseVisitor<Object> {
 
@@ -75,8 +77,19 @@ final class Evaluator extends ConfigLangBaseVisitor<Object> {
     @Override
     public Object visitDictionary(DictionaryContext ctx) {
         Map<String, Object> result = new LinkedHashMap<>();
-        for (EntryContext entry : ctx.entry()) {
-            result.put(entry.name().getText(), visit(entry.value()));
+        Map<String, Token> keys = new HashMap<>();
+        for (EntriesContext list = ctx.entries(); list != null; list = list.entries()) {
+            EntryContext entry = list.entry();
+            if (entry == null) {
+                break;
+            }
+            Token key = entry.name().getStart();
+            Token first = keys.putIfAbsent(key.getText(), key);
+            if (first != null) {
+                throw error(key, "duplicate key '" + key.getText() + "', first defined at line "
+                        + first.getLine());
+            }
+            result.put(key.getText(), visit(entry.value()));
         }
         return Collections.unmodifiableMap(result);
     }
