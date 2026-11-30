@@ -20,6 +20,7 @@ public final class TestRunner {
         TranslatorTest.run();
         JsonWriterTest.run();
         MainTest.run();
+        ExamplesTest.run();
         System.out.println("Tests passed: " + Check.passed() + ", failed: " + Check.failed());
         if (Check.failed() > 0) {
             System.exit(1);

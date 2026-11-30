@@ -1,0 +1,56 @@
+{
+  "server": {
+    "name": "shop.example.com",
+    "admin": "admin@shop.example.com",
+    "listen": {
+      "http": 8080,
+      "https": 443
+    },
+    "workers": 8,
+    "timeoutSeconds": 30,
+    "maxBodyBytes": 16777216
+  },
+  "tls": {
+    "certificate": "/etc/ssl/shop.crt",
+    "privateKey": "/etc/ssl/shop.key",
+    "keyFile": {
+      "owner": "root",
+      "mode": 384
+    },
+    "protocols": "TLSv1.2 TLSv1.3"
+  },
+  "static": {
+    "root": "/srv/shop/public",
+    "files": {
+      "owner": "www-data",
+      "mode": 420
+    },
+    "directories": {
+      "owner": "www-data",
+      "mode": 493
+    },
+    "cacheSeconds": 86400
+  },
+  "upstream": {
+    "app1": {
+      "host": "10.0.0.11",
+      "server": {
+        "port": 6088,
+        "weight": 1
+      }
+    },
+    "app2": {
+      "host": "10.0.0.12",
+      "server": {
+        "port": 6088,
+        "weight": 1
+      }
+    }
+  },
+  "logging": {
+    "access": "/var/log/shop/access.log",
+    "error": "/var/log/shop/error.log",
+    "format": "$remote_addr \"$request\" $status",
+    "rotateDays": 14
+  }
+}

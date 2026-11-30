@@ -1,6 +1,7 @@
 @echo off
 rem Build: download ANTLR once, generate the parser from the grammar
 rem and compile the sources into out\classes. Called by run.bat and test.bat.
+setlocal
 set "ROOT=%~dp0"
 set "ANTLR_VERSION=4.13.2"
 set "ANTLR_JAR=%ROOT%lib\antlr-%ANTLR_VERSION%-complete.jar"

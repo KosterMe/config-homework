@@ -1,0 +1,61 @@
+{
+  "home": {
+    "name": "Загородный дом",
+    "timezone": "Europe/Moscow",
+    "floors": 2
+  },
+  "rooms": {
+    "kitchen": {
+      "floor": 1,
+      "temperature": 22,
+      "devices": {
+        "light": {
+          "type": "lamp",
+          "powerWatts": 10,
+          "brightness": 80
+        },
+        "kettle": {
+          "type": "socket",
+          "maxPowerWatts": 2000
+        },
+        "motion": {
+          "type": "sensor",
+          "kind": "motion",
+          "delaySeconds": 60
+        }
+      }
+    },
+    "bedroom": {
+      "floor": 2,
+      "temperature": 18,
+      "devices": {
+        "light": {
+          "type": "lamp",
+          "powerWatts": 10,
+          "brightness": 80
+        },
+        "curtains": {
+          "type": "motor",
+          "openPercent": 0
+        }
+      }
+    },
+    "garage": {
+      "floor": 1,
+      "temperature": 5,
+      "devices": {}
+    }
+  },
+  "scenarios": {
+    "morning": {
+      "time": "07:00",
+      "temperature": 22,
+      "say": "Доброе утро!"
+    },
+    "night": {
+      "time": "23:30",
+      "temperature": 18,
+      "say": "Включён режим \"Ночь\""
+    }
+  }
+}
